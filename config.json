@@ -1,0 +1,33 @@
+{
+  "_ghi_chu": "Tham số dòng lệnh luôn ưu tiên hơn file này. Token nên đặt bằng biến môi trường SNIFFER_TOKEN thay vì ghi vào file.",
+
+  "server": {
+    "host": "0.0.0.0",
+    "port": 9999,
+    "token": "",
+    "tls": { "enabled": false, "cert": "server.crt", "key": "server.key" },
+    "log": "capture.jsonl",
+    "pcap": "capture.pcap",
+    "buffer_size": 5000,
+    "web": { "port": 8080, "host": "127.0.0.1" }
+  },
+
+  "client": {
+    "server": "127.0.0.1",
+    "port": 9999,
+    "token": "",
+    "iface": "",
+    "promisc": false,
+    "tls": { "enabled": false, "ca": "server.crt", "insecure": false },
+    "filter": { "proto": "", "port": 0, "host": "" },
+    "exclude_hosts": [],
+    "exclude_wireguard": true,
+    "tailscale_auto_exclude": false,
+    "send_raw": true,
+    "snaplen": 1600,
+    "capture_queue": 50000,
+    "max_queue": 20000,
+    "max_rate": 3000,
+    "reconnect_max_delay": 30
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "_ghi_chu": "Cấu hình mẫu cho Client kết nối Docker Server qua Tailscale + TLS. Dùng: python sniffer_client.py --config config.tailscale.json ...",
+  "client": {
+    "server": "100.120.100.12",
+    "port": 9999,
+    "token": "",
+    "iface": "",
+    "promisc": false,
+    "tls": { "enabled": true, "ca": "certs/server.crt", "insecure": false },
+    "filter": { "proto": "", "port": 0, "host": "" },
+    "exclude_hosts": [],
+    "exclude_wireguard": true,
+    "tailscale_auto_exclude": true,
+    "web_proxy": { "port": 8080, "remote_port": 8080 },
+    "send_raw": true,
+    "snaplen": 1600,
+    "capture_queue": 50000,
+    "max_queue": 20000,
+    "max_rate": 3000,
+    "reconnect_max_delay": 30
+  }
+}

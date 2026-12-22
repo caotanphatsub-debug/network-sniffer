@@ -1,0 +1,31 @@
+# Overlay cho Docker + Tailscale chạy sẵn trên máy chủ (host Tailscale).
+# Khi bật trong .env:
+#   COMPOSE_PATH_SEPARATOR=;
+#   COMPOSE_FILE=docker-compose.yml;docker-compose.host-tailscale.yml
+#   SNIFFER_BIND=127.0.0.1
+#   DASHBOARD_BIND=127.0.0.1
+#   TAILSCALE_IP=100.x.y.z
+#
+# Kết quả: mở cổng 9999 (TLS) và 8080 trên cả 127.0.0.1 lẫn IP Tailscale, không lộ ra mạng LAN.
+
+services:
+  server:
+    ports:
+      - "${TAILSCALE_IP:?Hãy đặt TAILSCALE_IP trong file .env}:${SNIFFER_PORT:-9999}:9999"
+      - "${TAILSCALE_IP:?Hãy đặt TAILSCALE_IP trong file .env}:${DASHBOARD_PORT:-8080}:8080"
+    volumes:
+      - ./certs:/certs:ro
+    command:
+      - sniffer_server.py
+      - --host
+      - "0.0.0.0"
+      - --web-host
+      - "0.0.0.0"
+      - --log
+      - /data/capture.jsonl
+      - --pcap
+      - /data/capture.pcap
+      - --tls-cert
+      - /certs/server.crt
+      - --tls-key
+      - /certs/server.key

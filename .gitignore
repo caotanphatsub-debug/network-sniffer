@@ -1,0 +1,23 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Secrets, certs, and local env
+.env
+.env.*
+!.env.example
+certs/
+*.key
+*.crt
+*.pem
+
+# Captured traffic and temp artifacts
+capture.*
+*.pcap
+*.pcapng
+*.jsonl
+*.zip
+
+# Local agent runtime hooks
+.github/modernize/

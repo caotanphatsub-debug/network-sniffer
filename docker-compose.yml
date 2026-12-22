@@ -1,0 +1,67 @@
+# Network Sniffer - Docker Compose
+#
+#   Server (cả Windows/Mac/Linux):   docker compose up -d --build
+#   Client (chỉ Docker trên Linux):  docker compose --profile client up -d --build
+#
+# Đặt các giá trị trong file .env (xem .env.example).
+name: network-sniffer
+
+services:
+  server:
+    build: .
+    image: network-sniffer:latest
+    init: true
+    restart: unless-stopped
+    environment:
+      SNIFFER_TOKEN: ${SNIFFER_TOKEN:?Hãy đặt SNIFFER_TOKEN trong file .env}
+    ports:
+      - "${SNIFFER_BIND:-0.0.0.0}:${SNIFFER_PORT:-9999}:9999"
+      # Mặc định dashboard chỉ mở cho chính máy chạy Docker.
+      - "${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-8080}:8080"
+    volumes:
+      - sniffer-data:/data          # capture.jsonl và capture.pcap nằm ở đây
+      # Bật TLS (tùy chọn): tạo server.crt/server.key bằng make_cert.py, đặt trong ./certs, bỏ dấu # hai dòng dưới
+      # và thêm vào "command" các tham số --tls-cert /certs/server.crt --tls-key /certs/server.key
+      # - ./certs:/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  client:
+    profiles: ["client"]
+    build: .
+    image: network-sniffer:latest
+    init: true
+    restart: unless-stopped
+    # Muốn thấy card mạng của máy thật thì container phải dùng chung mạng với máy chủ.
+    # Chế độ host chỉ có ý nghĩa trên Linux; Docker Desktop (Windows/Mac) chạy trong máy ảo
+    # nên container KHÔNG thấy lưu lượng của máy Windows: trên Windows hãy chạy client trực tiếp bằng Python.
+    network_mode: host
+    user: root                      # raw socket cần quyền root bên trong container
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW                     # mở raw socket
+      - NET_ADMIN                   # bật promiscuous và nới bộ đệm nhận
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      disable: true                 # client không có dashboard
+    environment:
+      SNIFFER_TOKEN: ${SNIFFER_TOKEN:?Hãy đặt SNIFFER_TOKEN trong file .env}
+    # Lưu ý: Compose thay biến cho cả service ở profile chưa bật, nên SNIFFER_SERVER không đặt "bắt buộc"
+    # ở đây (nếu không, người chỉ chạy server cũng bị đòi). Client tự báo lỗi nếu để trống.
+    command: >
+      sniffer_client.py
+      --server "${SNIFFER_SERVER:-}"
+      --port ${SNIFFER_PORT:-9999}
+      --iface ${SNIFFER_IFACE:-eth0}
+      --proto "${SNIFFER_PROTO:-}"
+      --quiet
+
+volumes:
+  sniffer-data:

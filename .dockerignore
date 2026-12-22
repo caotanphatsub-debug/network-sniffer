@@ -1,0 +1,13 @@
+# Không đưa vào image: dữ liệu bắt được, bí mật, file tạm, bài kiểm thử
+__pycache__/
+*.pyc
+capture.*
+*.zip
+.git/
+.env
+*.key
+*.crt
+certs/
+**/*.key
+**/*.crt
+test_sniffer.py

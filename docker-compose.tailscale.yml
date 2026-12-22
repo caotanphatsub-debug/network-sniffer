@@ -1,0 +1,50 @@
+# Network Sniffer SERVER chạy trong Docker, nhận kết nối qua Tailscale (không mở cổng ra mạng LAN).
+#
+#   docker compose -f docker-compose.tailscale.yml up -d --build
+#
+# Container "tailscale" tham gia tailnet của bạn; container "server" dùng chung mạng với nó,
+# nên client chỉ cần trỏ tới IP Tailscale (100.x.y.z) hoặc tên máy ${TS_HOSTNAME} của container này.
+# Dashboard xem tại http://<IP Tailscale>:8080 từ máy nào đó trong tailnet (không có mật khẩu,
+# nhưng không công khai ra Internet hay mạng LAN vì không publish cổng nào).
+name: network-sniffer-ts
+
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: ${TS_HOSTNAME:-sniffer-server}
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Hãy đặt TS_AUTHKEY trong file .env}
+      TS_HOSTNAME: ${TS_HOSTNAME:-sniffer-server}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+    volumes:
+      - ts-state:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+
+  server:
+    build: .
+    image: network-sniffer:latest
+    init: true
+    restart: unless-stopped
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    environment:
+      SNIFFER_TOKEN: ${SNIFFER_TOKEN:?Hãy đặt SNIFFER_TOKEN trong file .env}
+    volumes:
+      - sniffer-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  ts-state:
+  sniffer-data:

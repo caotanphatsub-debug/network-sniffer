@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Sniffer</title>
+<style>
+:root{--bg:#f4f6f9;--panel:#fff;--text:#1b2430;--muted:#657084;--line:#e1e5ec;--accent:#2563eb;
+--TCP:#2563eb;--UDP:#0d9488;--ICMP:#d97706;--ICMPv6:#d97706;--ARP:#9333ea;--Other:#657084;--row:#eef3ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0e131a;--panel:#161d27;--text:#e5e9f0;--muted:#8d98aa;--line:#262f3c;
+--accent:#6aa3ff;--TCP:#6aa3ff;--UDP:#2dd4bf;--ICMP:#fbbf24;--ICMPv6:#fbbf24;--ARP:#c4a1ff;--Other:#8d98aa;--row:#1d2a40}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+h1{font-size:17px;margin:0;font-weight:650}
+#status{margin-left:auto;color:var(--muted);font-size:13px}
+#status.bad{color:#dc2626}
+main{padding:12px 16px;display:grid;gap:12px;max-width:1500px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card .k{color:var(--muted);font-size:12px}
+.card .v{font-size:22px;font-weight:650;margin-top:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}
+@media (max-width:980px){.grid{grid-template-columns:1fr}}
+h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+input[type=search]{flex:1;min-width:160px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+button,a.btn{padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer;font-size:13px;text-decoration:none}
+button:hover,a.btn:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tablewrap{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:0;background:var(--panel);text-align:left;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+td.sum{max-width:520px}
+tr.p{cursor:pointer}
+tr.p:hover,tr.sel{background:var(--row)}
+.tag{font-weight:650}
+.TCP{color:var(--TCP)}.UDP{color:var(--UDP)}.ICMP,.ICMPv6{color:var(--ICMP)}.ARP{color:var(--ARP)}.Other{color:var(--Other)}
+pre{margin:0;max-height:38vh;overflow:auto;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-size:13px}
+li span:first-child{overflow:hidden;text-overflow:ellipsis}
+li span:last-child{color:var(--muted);white-space:nowrap}
+.side{display:grid;gap:12px;align-content:start}
+svg{width:100%;height:56px;display:block}
+.empty{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Network Sniffer</h1>
+  <span id="status">Đang kết nối…</span>
+</header>
+<main>
+  <section class="cards">
+    <div class="card"><div class="k">Tổng số gói</div><div class="v" id="c-total">0</div></div>
+    <div class="card"><div class="k">Gói/giây</div><div class="v" id="c-pps">0</div></div>
+    <div class="card"><div class="k">Dung lượng</div><div class="v" id="c-bytes">0 B</div></div>
+    <div class="card"><div class="k">Client đang kết nối</div><div class="v" id="c-clients">0</div></div>
+    <div class="card"><div class="k">60 giây gần nhất</div><svg id="spark" viewBox="0 0 300 56" preserveAspectRatio="none"></svg></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Gói tin</h2>
+      <div class="chips" id="chips"></div>
+      <div class="toolbar">
+        <input type="search" id="q" placeholder="Lọc theo nội dung (IP, cổng, tên miền…)">
+        <button id="pause">Tạm dừng</button>
+        <button id="clear">Xóa bảng</button>
+        <a class="btn" href="/capture.pcap" download>Tải .pcap</a>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Giờ</th><th>Client</th><th>Giao thức</th><th>Nguồn</th><th>Đích</th><th>Byte</th><th>Thông tin</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel"><h2>Chi tiết gói</h2><pre id="detail" class="empty">Bấm vào một dòng để xem chi tiết.</pre></section>
+      <section class="panel"><h2>Client</h2><ul id="clients"></ul></section>
+      <section class="panel"><h2>Nguồn gửi nhiều nhất</h2><ul id="talkers"></ul></section>
+    </aside>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const MAX_ROWS = 1000;
+let lastId = 0, paused = false, protoFilter = "", textFilter = "", selected = null, busy = false;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const safeClass = s => String(s).replace(/[^A-Za-z0-9]/g, "");
+async function getJSON(url) {
+  const r = await fetch(url, {cache: "no-store"});
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+function fmtBytes(n) {
+  const u = ["B", "KB", "MB", "GB"]; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(1) : n) + " " + u[i];
+}
+function setStatus(ok, msg) { const s = $("status"); s.textContent = msg; s.className = ok ? "" : "bad"; }
+
+function makeRow(p) {
+  const tr = el("tr", "p");
+  tr.dataset.id = p.id;
+  const label = p.app ? p.proto + "/" + p.app : p.proto;
+  const cells = [p.time, p.client, null, p.src, p.dst, p.size, p.summary];
+  cells.forEach((v, i) => {
+    const td = el("td", i === 6 ? "sum" : "");
+    if (i === 2) { const t = el("span", "tag " + safeClass(p.proto), label); td.appendChild(t); }
+    else td.textContent = v;
+    if (i === 6) td.title = p.summary;
+    tr.appendChild(td);
+  });
+  tr.addEventListener("click", () => select(tr, p.id));
+  return tr;
+}
+
+// Cập nhật theo lô: dựng cả lô gói trong một DocumentFragment rồi chèn vào bảng đúng 1 lần
+// (thay vì chèn từng dòng làm trình duyệt phải dựng lại giao diện hàng trăm lần mỗi giây).
+function addBatch(list) {
+  if (!list.length) return;
+  const frag = document.createDocumentFragment();
+  list.forEach(p => frag.insertBefore(makeRow(p), frag.firstChild));   // gói mới nhất nằm trên cùng
+  const body = $("rows");
+  body.insertBefore(frag, body.firstChild);
+  while (body.children.length > MAX_ROWS) body.removeChild(body.lastChild);
+}
+
+async function select(tr, id) {
+  if (selected) selected.classList.remove("sel");
+  selected = tr; tr.classList.add("sel");
+  const d = $("detail");
+  d.className = "";
+  try { d.textContent = JSON.stringify(await getJSON("/api/packet?id=" + id), null, 2); }
+  catch (e) { d.className = "empty"; d.textContent = "Không còn trong bộ nhớ đệm của server."; }
+}
+
+function resetTable() { $("rows").textContent = ""; lastId = 0; selected = null; }
+
+async function pollPackets() {
+  if (paused || busy) return;
+  busy = true;
+  try {
+    const url = "/api/packets?after=" + lastId + "&limit=1000&proto=" + encodeURIComponent(protoFilter)
+              + "&q=" + encodeURIComponent(textFilter);
+    const d = await getJSON(url);
+    addBatch(d.packets);
+    lastId = d.last_id;
+    setStatus(true, "Đang nhận dữ liệu · " + new Date().toLocaleTimeString());
+  } catch (e) { setStatus(false, "Mất kết nối tới server"); }
+  busy = false;
+}
+
+function renderList(id, items, fmt) {
+  const ul = $(id); ul.textContent = "";
+  if (!items.length) { const li = el("li"); li.appendChild(el("span", "empty", "Chưa có")); ul.appendChild(li); return; }
+  items.forEach(it => { const li = el("li"); const [a, b] = fmt(it); li.appendChild(el("span", "", a)); li.appendChild(el("span", "", b)); ul.appendChild(li); });
+}
+
+function renderChips(byProto, byApp) {
+  const box = $("chips"); box.textContent = "";
+  const add = (label, value, count) => {
+    const b = el("button", protoFilter === value ? "on" : "", count === null ? label : label + " " + count);
+    b.addEventListener("click", () => { protoFilter = value; resetTable(); pollPackets(); renderChips(byProto, byApp); });
+    box.appendChild(b);
+  };
+  add("Tất cả", "", null);
+  Object.entries(byProto).forEach(([k, v]) => add(k, k, v));
+  Object.entries(byApp).forEach(([k, v]) => add(k, k, v));
+}
+
+function spark(series) {
+  const svg = $("spark"); svg.textContent = "";
+  const max = Math.max(1, ...series), w = 300, h = 56;
+  const pts = series.map((v, i) => (i * w / (series.length - 1)).toFixed(1) + "," + (h - 4 - v * (h - 8) / max).toFixed(1)).join(" ");
+  const ns = "http://www.w3.org/2000/svg";
+  const line = document.createElementNS(ns, "polyline");
+  line.setAttribute("points", pts); line.setAttribute("fill", "none");
+  line.setAttribute("stroke", "var(--accent)"); line.setAttribute("stroke-width", "2");
+  line.setAttribute("vector-effect", "non-scaling-stroke");
+  svg.appendChild(line);
+}
+
+async function pollStats() {
+  try {
+    const s = await getJSON("/api/stats");
+    $("c-total").textContent = s.total.toLocaleString();
+    $("c-pps").textContent = s.pps;
+    $("c-bytes").textContent = fmtBytes(s.bytes);
+    $("c-clients").textContent = s.clients.length;
+    spark(s.series);
+    renderChips(s.by_proto, s.by_app);
+    renderList("clients", s.clients, c => [c.name, c.packets + " gói · " + c.last_seen + "s trước"]);
+    renderList("talkers", s.talkers, t => [t.ip, t.count]);
+  } catch (e) { /* trạng thái do pollPackets báo */ }
+}
+
+$("pause").addEventListener("click", e => { paused = !paused; e.target.textContent = paused ? "Tiếp tục" : "Tạm dừng"; e.target.className = paused ? "on" : ""; });
+$("clear").addEventListener("click", () => { $("rows").textContent = ""; selected = null; });
+let timer = null;
+$("q").addEventListener("input", e => { clearTimeout(timer); timer = setTimeout(() => { textFilter = e.target.value.trim(); resetTable(); pollPackets(); }, 300); });
+
+setInterval(pollPackets, 1000);
+setInterval(pollStats, 1500);
+pollPackets(); pollStats();
+</script>
+</body>
+</html>
